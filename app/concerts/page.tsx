@@ -1,4 +1,12 @@
 import Link from "next/link";
+import {
+  CircleUserRound,
+  History as HistoryIcon,
+  House,
+  LogOut,
+  RefreshCcw,
+  Trash2,
+} from "lucide-react";
 
 type StatCard = {
   id: string;
@@ -40,120 +48,6 @@ const statToneClass: Record<StatCard["tone"], string> = {
   red: "bg-red-500",
 };
 
-function UserIcon() {
-  return (
-    <svg
-      className="h-5 w-5"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      <path
-        d="M16 19a4 4 0 00-8 0M12 12a4 4 0 100-8 4 4 0 000 8z"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function HomeIcon() {
-  return (
-    <svg
-      className="h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      <path
-        d="M4 10.5L12 4l8 6.5V20H4v-9.5zM9 20v-5h6v5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function HistoryIcon() {
-  return (
-    <svg
-      className="h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      <path
-        d="M6 6h12v12H6zM8.5 9h7M8.5 12h7M8.5 15h4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function SwitchIcon() {
-  return (
-    <svg
-      className="h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      <path
-        d="M8 7h11M8 17h11M5 9l3-2-3-2M19 15l-3 2 3 2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function LogoutIcon() {
-  return (
-    <svg
-      className="h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      <path
-        d="M15 7l4 5-4 5M19 12H9M11 4H7a3 3 0 00-3 3v10a3 3 0 003 3h4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function DeleteIcon() {
-  return (
-    <svg
-      className="h-4 w-4"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      aria-hidden="true"
-    >
-      <path
-        d="M9 8V6h6v2M7 8h10M9 11v6M12 11v6M15 11v6M8 8l.7 11h6.6L16 8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 export default function ConcertsPage() {
   return (
     <div className="min-h-screen bg-transparent">
@@ -166,21 +60,33 @@ export default function ConcertsPage() {
                 href="#"
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md bg-slate-300/40 px-2 text-slate-800 transition-colors duration-200 hover:bg-slate-300/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
               >
-                <HomeIcon />
+                <House
+                  className="h-4 w-4"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
                 Home
               </Link>
               <Link
                 href="#"
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-slate-800 transition-colors duration-200 hover:bg-slate-300/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
               >
-                <HistoryIcon />
+                <HistoryIcon
+                  className="h-4 w-4"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
                 History
               </Link>
               <Link
                 href="/"
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-slate-800 transition-colors duration-200 hover:bg-slate-300/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
               >
-                <SwitchIcon />
+                <RefreshCcw
+                  className="h-4 w-4"
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
                 Switch to user
               </Link>
             </nav>
@@ -190,7 +96,7 @@ export default function ConcertsPage() {
             href="/"
             className="mt-8 flex min-h-11 cursor-pointer items-center gap-2 px-2 text-base text-slate-800 transition-colors duration-200 hover:text-cyan-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 md:mt-auto"
           >
-            <LogoutIcon />
+            <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             Logout
           </Link>
         </aside>
@@ -205,7 +111,11 @@ export default function ConcertsPage() {
                 } ${index > 0 ? "animate-fade-up-delay" : ""}`}
               >
                 <div className="mb-2 inline-flex justify-center">
-                  <UserIcon />
+                  <CircleUserRound
+                    className="h-5 w-5"
+                    strokeWidth={1.8}
+                    aria-hidden="true"
+                  />
                 </div>
                 <p className="text-lg">{stat.label}</p>
                 <p className="mt-2 text-5xl font-medium sm:text-[42px]">
@@ -247,14 +157,22 @@ export default function ConcertsPage() {
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex items-center gap-2 text-xl text-slate-800">
-                    <UserIcon />
+                    <CircleUserRound
+                      className="h-5 w-5"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
                     {concert.seats}
                   </div>
                   <button
                     type="button"
                     className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded bg-red-500 px-4 py-2 text-lg font-semibold text-white transition-colors duration-200 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
                   >
-                    <DeleteIcon />
+                    <Trash2
+                      className="h-4 w-4"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
                     Delete
                   </button>
                 </div>

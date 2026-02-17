@@ -23,12 +23,14 @@ export default function Home() {
           <p className="font-display text-2xl text-accent-strong">
             Free Concert
           </p>
-          <Link
-            href="/concerts"
-            className="cursor-pointer rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
-            Reserve Seat
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/concerts"
+              className="cursor-pointer rounded-xl bg-accent px-5 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-accent-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              Reserve Seat
+            </Link>
+          </div>
         </header>
 
         <section className="mb-8 grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
