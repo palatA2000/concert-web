@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { type ComponentType } from "react";
 import { History as HistoryIcon, House } from "lucide-react";
 import { LogoutButton } from "@/app/auth/components/logout-button";
-import { getMe } from "@/app/auth/services/auth.service";
+import { useAuthUser } from "@/app/auth/components/auth-user-provider";
 
 type NavItem = {
   href: string;
@@ -28,34 +28,8 @@ function isActivePath(pathname: string, href: string) {
 
 export function AdminSidebar() {
   const pathname = usePathname();
-  const [roleLabel, setRoleLabel] = useState("User");
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadUserRole = async () => {
-      try {
-        const user = await getMe();
-        if (cancelled) {
-          return;
-        }
-
-        setRoleLabel(user.role.toLowerCase() === "admin" ? "Admin" : "User");
-      } catch {
-        if (cancelled) {
-          return;
-        }
-
-        setRoleLabel("User");
-      }
-    };
-
-    void loadUserRole();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { user } = useAuthUser();
+  const roleLabel = user?.role.toLowerCase() === "admin" ? "Admin" : "User";
 
   return (
     <aside className="flex flex-col border-b border-slate-300 px-3 py-5 md:border-r md:border-b-0">

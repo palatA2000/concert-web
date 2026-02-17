@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { CircleUserRound, Save, Trash2, UserRound } from "lucide-react";
 import Swal from "sweetalert2";
-import { getMe } from "@/app/auth/services/auth.service";
+import { useAuthUser } from "@/app/auth/components/auth-user-provider";
 import { PaginationControls } from "@/app/concerts/components/pagination-controls";
 import {
   cancelConcertReservation,
@@ -45,8 +45,12 @@ function isCustomerRole(role: string | null): boolean {
 }
 
 export default function ConcertsPage() {
-  const [userRole, setUserRole] = useState<string | null>(null);
-  const [isRoleLoading, setIsRoleLoading] = useState(true);
+  const {
+    user,
+    isLoading: isRoleLoading,
+    errorMessage: roleErrorMessage,
+    reload: reloadUser,
+  } = useAuthUser();
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [summary, setSummary] = useState<ReservationSummary | null>(null);
   const [concerts, setConcerts] = useState<Concert[]>([]);
@@ -66,6 +70,7 @@ export default function ConcertsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrorMessage, setFormErrorMessage] = useState<string | null>(null);
 
+  const userRole = user?.role ?? null;
   const isAdmin = isAdminRole(userRole);
   const isCustomer = isCustomerRole(userRole);
   const isOverviewTab = activeTab === "overview";
@@ -92,23 +97,6 @@ export default function ConcertsPage() {
     ],
     [summary],
   );
-
-  const loadUserRole = useCallback(async () => {
-    setLoadErrorMessage(null);
-    setIsRoleLoading(true);
-
-    try {
-      const user = await getMe();
-      setUserRole(user.role);
-    } catch (error) {
-      setUserRole(null);
-      setLoadErrorMessage(
-        error instanceof Error ? error.message : "Unable to load user data.",
-      );
-    } finally {
-      setIsRoleLoading(false);
-    }
-  }, []);
 
   const loadDashboardData = useCallback(async (page: number) => {
     setLoadErrorMessage(null);
@@ -173,10 +161,6 @@ export default function ConcertsPage() {
   }, []);
 
   useEffect(() => {
-    void loadUserRole();
-  }, [loadUserRole]);
-
-  useEffect(() => {
     if (isRoleLoading || userRole === null) {
       return;
     }
@@ -209,7 +193,7 @@ export default function ConcertsPage() {
     }
 
     if (userRole === null) {
-      void loadUserRole();
+      void reloadUser();
       return;
     }
 
@@ -462,7 +446,7 @@ export default function ConcertsPage() {
     return (
       <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
         <p className="text-base text-red-600">
-          {loadErrorMessage ?? "Unable to identify current user role."}
+          {roleErrorMessage ?? "Unable to identify current user role."}
         </p>
         <button
           type="button"

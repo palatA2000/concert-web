@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LockKeyhole, Mail, UserRound } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
+import Swal from "sweetalert2";
 import { getMe, login, register } from "@/app/auth/services/auth.service";
 import { AUTH_ACCESS_TOKEN_STORAGE_KEY } from "@/app/auth/constants";
 import {
@@ -21,13 +22,29 @@ export default function AuthPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const pageTitle = mode === "login" ? "Welcome Back" : "Create Your Account";
+  const showErrorToast = (message: string) => {
+    void Swal.fire({
+      toast: true,
+      position: "top-right",
+      icon: "error",
+      title: message,
+      showConfirmButton: false,
+      timer: 2600,
+      timerProgressBar: false,
+      showCloseButton: true,
+      customClass: {
+        popup: "concert-toast-error",
+        title: "concert-toast-title",
+        closeButton: "concert-toast-close",
+        icon: "concert-toast-icon",
+      },
+    });
+  };
 
   const handleModeChange = (nextMode: AuthMode) => {
     setMode(nextMode);
-    setErrorMessage(null);
   };
 
   useEffect(() => {
@@ -74,24 +91,23 @@ export default function AuthPage() {
     const trimmedName = name.trim();
 
     if (!trimmedEmail || !password) {
-      setErrorMessage("Please fill in email and password.");
+      showErrorToast("Please fill in email and password.");
       return;
     }
 
     if (mode === "register") {
       if (!trimmedName) {
-        setErrorMessage("Please provide your name.");
+        showErrorToast("Please provide your name.");
         return;
       }
 
       if (password !== confirmPassword) {
-        setErrorMessage("Passwords do not match.");
+        showErrorToast("Passwords do not match.");
         return;
       }
     }
 
     setIsSubmitting(true);
-    setErrorMessage(null);
 
     try {
       const data =
@@ -106,9 +122,9 @@ export default function AuthPage() {
       localStorage.setItem(AUTH_ACCESS_TOKEN_STORAGE_KEY, data.accessToken);
       setAccessTokenCookie(data.accessToken);
 
-      router.push(data.user.role === "admin" ? "/concerts" : "/");
+      router.push("/concerts");
     } catch (error) {
-      setErrorMessage(
+      showErrorToast(
         error instanceof Error ? error.message : "Unable to authenticate.",
       );
     } finally {
@@ -276,12 +292,6 @@ export default function AuthPage() {
                   />
                 </span>
               </label>
-            )}
-
-            {errorMessage && (
-              <p className="text-sm font-medium text-red-600" role="alert">
-                {errorMessage}
-              </p>
             )}
 
             <button

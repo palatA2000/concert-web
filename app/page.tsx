@@ -33,11 +33,8 @@ export default function Home() {
           </div>
         </header>
 
-        <section className="mb-8 grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
+        <section className="mb-8">
           <div className="animate-fade-up-delay rounded-3xl border border-border bg-surface/95 p-7">
-            <p className="mb-4 inline-flex rounded-full bg-surface-soft px-3 py-1 text-sm font-medium text-accent-strong">
-              This Friday • 7:00 PM
-            </p>
             <h1 className="mb-4 font-display text-4xl leading-tight text-accent-strong sm:text-5xl">
               Reserve Your Spot Before Seats Run Out
             </h1>
@@ -55,28 +52,6 @@ export default function Home() {
               </Link>
             </div>
           </div>
-
-          <aside className="animate-fade-up rounded-3xl border border-border bg-surface/90 p-6">
-            <p className="mb-6 text-sm font-semibold uppercase tracking-[0.12em] text-sky-700">
-              Event Snapshot
-            </p>
-            <div className="space-y-5">
-              <div>
-                <p className="text-sm text-slate-600">Current Reservations</p>
-                <p className="text-3xl font-bold text-accent-strong">2,500+</p>
-              </div>
-              <div>
-                <p className="text-sm text-slate-600">Venue</p>
-                <p className="text-xl font-semibold text-slate-800">
-                  Riverfront Hall
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-slate-600">Doors Open</p>
-                <p className="text-xl font-semibold text-slate-800">6:15 PM</p>
-              </div>
-            </div>
-          </aside>
         </section>
 
         <section
