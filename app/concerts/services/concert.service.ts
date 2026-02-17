@@ -25,6 +25,11 @@ export type Concert = {
   isDelete: boolean;
 };
 
+export type ActiveConcert = Concert & {
+  isReserved: boolean;
+  isOutOfSeat: boolean;
+};
+
 export type ConcertPagination = {
   page: number;
   limit: number;
@@ -37,9 +42,25 @@ export type ConcertListResponse = {
   pagination: ConcertPagination;
 };
 
+export type ActiveConcertListResponse = {
+  data: ActiveConcert[];
+  pagination: ConcertPagination;
+};
+
 export type ReservationHistoryResponse = {
   data: ReservationHistoryRecord[];
   pagination: ConcertPagination;
+};
+
+export type ReservationActionResponse = {
+  concert: Concert;
+  createdAt: string;
+  updatedAt: string;
+  id: number;
+  userId: number;
+  status: string;
+  concertId: number;
+  reservedAt: string;
 };
 
 export type CreateConcertPayload = {
@@ -96,6 +117,19 @@ function isConcertPagination(value: unknown): value is ConcertPagination {
   );
 }
 
+function isActiveConcert(value: unknown): value is ActiveConcert {
+  if (!isConcert(value)) {
+    return false;
+  }
+
+  const data = value as Partial<ActiveConcert>;
+
+  return (
+    typeof data.isReserved === "boolean" &&
+    typeof data.isOutOfSeat === "boolean"
+  );
+}
+
 function isConcertListResponse(value: unknown): value is ConcertListResponse {
   if (!value || typeof value !== "object") {
     return false;
@@ -106,6 +140,22 @@ function isConcertListResponse(value: unknown): value is ConcertListResponse {
   return (
     Array.isArray(data.data) &&
     data.data.every((item) => isConcert(item)) &&
+    isConcertPagination(data.pagination)
+  );
+}
+
+function isActiveConcertListResponse(
+  value: unknown,
+): value is ActiveConcertListResponse {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const data = value as Partial<ActiveConcertListResponse>;
+
+  return (
+    Array.isArray(data.data) &&
+    data.data.every((item) => isActiveConcert(item)) &&
     isConcertPagination(data.pagination)
   );
 }
@@ -192,6 +242,41 @@ function parseConcertListResponse(data: unknown): ConcertListResponse {
   return data;
 }
 
+function parseActiveConcertListResponse(
+  data: unknown,
+): ActiveConcertListResponse {
+  if (!isActiveConcertListResponse(data)) {
+    throw new Error("Invalid active concerts response.");
+  }
+
+  return data;
+}
+
+function parseReservationActionResponse(
+  data: unknown,
+): ReservationActionResponse {
+  if (!data || typeof data !== "object") {
+    throw new Error("Invalid reservation response.");
+  }
+
+  const payload = data as Partial<ReservationActionResponse>;
+
+  if (
+    !isConcert(payload.concert) ||
+    typeof payload.createdAt !== "string" ||
+    typeof payload.updatedAt !== "string" ||
+    typeof payload.id !== "number" ||
+    typeof payload.userId !== "number" ||
+    typeof payload.status !== "string" ||
+    typeof payload.concertId !== "number" ||
+    typeof payload.reservedAt !== "string"
+  ) {
+    throw new Error("Invalid reservation response.");
+  }
+
+  return payload as ReservationActionResponse;
+}
+
 export async function getReservationSummary(): Promise<ReservationSummary> {
   try {
     const response = await apiClient.get<unknown>("/reservations/summary");
@@ -233,6 +318,22 @@ export async function getConcerts(
   }
 }
 
+export async function getActiveConcerts(
+  page = 1,
+  limit = 10,
+): Promise<ActiveConcertListResponse> {
+  try {
+    const response = await apiClient.get<unknown>("/concerts/active", {
+      params: { page, limit },
+    });
+    return parseActiveConcertListResponse(response.data);
+  } catch (error) {
+    throw new Error(
+      getApiErrorMessage(error, "Unable to load active concerts."),
+    );
+  }
+}
+
 export async function createConcert(
   payload: CreateConcertPayload,
 ): Promise<Concert> {
@@ -249,5 +350,33 @@ export async function deleteConcert(id: number): Promise<void> {
     await apiClient.delete(`/concerts/${id}`);
   } catch (error) {
     throw new Error(getApiErrorMessage(error, "Unable to delete concert."));
+  }
+}
+
+export async function reserveConcert(
+  concertId: number,
+): Promise<ReservationActionResponse> {
+  try {
+    const response = await apiClient.post<unknown>("/reservations", {
+      concertId,
+    });
+    return parseReservationActionResponse(response.data);
+  } catch (error) {
+    throw new Error(getApiErrorMessage(error, "Unable to reserve concert."));
+  }
+}
+
+export async function cancelConcertReservation(
+  concertId: number,
+): Promise<ReservationActionResponse> {
+  try {
+    const response = await apiClient.patch<unknown>(
+      `/reservations/concerts/${concertId}/cancel`,
+    );
+    return parseReservationActionResponse(response.data);
+  } catch (error) {
+    throw new Error(
+      getApiErrorMessage(error, "Unable to cancel concert reservation."),
+    );
   }
 }

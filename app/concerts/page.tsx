@@ -3,11 +3,16 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { CircleUserRound, Save, Trash2, UserRound } from "lucide-react";
 import Swal from "sweetalert2";
+import { getMe } from "@/app/auth/services/auth.service";
 import {
+  cancelConcertReservation,
   createConcert,
   deleteConcert,
+  getActiveConcerts,
   getConcerts,
   getReservationSummary,
+  reserveConcert,
+  type ActiveConcert,
   type Concert,
   type ReservationSummary,
 } from "@/app/concerts/services/concert.service";
@@ -29,10 +34,22 @@ type DashboardTab = "overview" | "create";
 const DEFAULT_TOTAL_SEATS = "500";
 const PAGE_SIZE = 10;
 
+function isAdminRole(role: string | null): boolean {
+  return role?.toLowerCase() === "admin";
+}
+
+function isCustomerRole(role: string | null): boolean {
+  const normalizedRole = role?.toLowerCase();
+  return normalizedRole === "customer" || normalizedRole === "user";
+}
+
 export default function ConcertsPage() {
+  const [userRole, setUserRole] = useState<string | null>(null);
+  const [isRoleLoading, setIsRoleLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [summary, setSummary] = useState<ReservationSummary | null>(null);
   const [concerts, setConcerts] = useState<Concert[]>([]);
+  const [activeConcerts, setActiveConcerts] = useState<ActiveConcert[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,12 +57,16 @@ export default function ConcertsPage() {
   const [deletingConcertId, setDeletingConcertId] = useState<number | null>(
     null,
   );
+  const [updatingReservationConcertId, setUpdatingReservationConcertId] =
+    useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [totalSeats, setTotalSeats] = useState(DEFAULT_TOTAL_SEATS);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrorMessage, setFormErrorMessage] = useState<string | null>(null);
 
+  const isAdmin = isAdminRole(userRole);
+  const isCustomer = isCustomerRole(userRole);
   const isOverviewTab = activeTab === "overview";
   const stats = useMemo<StatCard[]>(
     () => [
@@ -70,6 +91,23 @@ export default function ConcertsPage() {
     ],
     [summary],
   );
+
+  const loadUserRole = useCallback(async () => {
+    setLoadErrorMessage(null);
+    setIsRoleLoading(true);
+
+    try {
+      const user = await getMe();
+      setUserRole(user.role);
+    } catch (error) {
+      setUserRole(null);
+      setLoadErrorMessage(
+        error instanceof Error ? error.message : "Unable to load user data.",
+      );
+    } finally {
+      setIsRoleLoading(false);
+    }
+  }, []);
 
   const loadDashboardData = useCallback(async (page: number) => {
     setLoadErrorMessage(null);
@@ -102,10 +140,86 @@ export default function ConcertsPage() {
     }
   }, []);
 
+  const loadActiveConcertData = useCallback(async (page: number) => {
+    setLoadErrorMessage(null);
+
+    try {
+      const activeConcertResponse = await getActiveConcerts(page, PAGE_SIZE);
+      const nextTotalPages = Math.max(
+        1,
+        activeConcertResponse.pagination.totalPages,
+      );
+
+      setTotalPages(nextTotalPages);
+
+      if (page > nextTotalPages) {
+        setCurrentPage(nextTotalPages);
+        return;
+      }
+
+      setActiveConcerts(
+        activeConcertResponse.data.filter((concert) => !concert.isDelete),
+      );
+    } catch (error) {
+      setLoadErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to load active concerts.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
+    void loadUserRole();
+  }, [loadUserRole]);
+
+  useEffect(() => {
+    if (isRoleLoading || userRole === null) {
+      return;
+    }
+
+    if (!isAdmin && !isCustomer) {
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
-    void loadDashboardData(currentPage);
-  }, [currentPage, loadDashboardData]);
+    if (isAdmin) {
+      void loadDashboardData(currentPage);
+      return;
+    }
+
+    void loadActiveConcertData(currentPage);
+  }, [
+    currentPage,
+    isAdmin,
+    isCustomer,
+    isRoleLoading,
+    loadActiveConcertData,
+    loadDashboardData,
+    userRole,
+  ]);
+
+  const retryLoad = () => {
+    if (isRoleLoading) {
+      return;
+    }
+
+    if (userRole === null) {
+      void loadUserRole();
+      return;
+    }
+
+    setIsLoading(true);
+    if (isAdmin) {
+      void loadDashboardData(currentPage);
+      return;
+    }
+
+    void loadActiveConcertData(currentPage);
+  };
 
   const handleDeleteConcert = async (
     concertId: number,
@@ -271,6 +385,210 @@ export default function ConcertsPage() {
     }
   };
 
+  const handleToggleReservation = async (concert: ActiveConcert) => {
+    if (updatingReservationConcertId !== null) {
+      return;
+    }
+
+    if (!concert.isReserved && concert.isOutOfSeat) {
+      return;
+    }
+
+    setUpdatingReservationConcertId(concert.id);
+
+    try {
+      if (concert.isReserved) {
+        await cancelConcertReservation(concert.id);
+      } else {
+        await reserveConcert(concert.id);
+      }
+
+      setIsLoading(true);
+      await loadActiveConcertData(currentPage);
+
+      Swal.fire({
+        toast: true,
+        position: "top-right",
+        icon: "success",
+        title: concert.isReserved
+          ? "Cancel successfully"
+          : "Reserve successfully",
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: false,
+        showCloseButton: true,
+        customClass: {
+          popup: "concert-toast-success",
+          title: "concert-toast-title",
+          closeButton: "concert-toast-close",
+          icon: "concert-toast-icon",
+        },
+      });
+    } catch (error) {
+      await Swal.fire({
+        toast: true,
+        position: "top-right",
+        icon: "error",
+        title:
+          error instanceof Error
+            ? error.message
+            : "Unable to update reservation.",
+        showConfirmButton: false,
+        timer: 2600,
+        timerProgressBar: false,
+        showCloseButton: true,
+        customClass: {
+          popup: "concert-toast-error",
+          title: "concert-toast-title",
+          closeButton: "concert-toast-close",
+          icon: "concert-toast-icon",
+        },
+      });
+    } finally {
+      setUpdatingReservationConcertId(null);
+    }
+  };
+
+  if (isRoleLoading) {
+    return (
+      <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
+        <p className="text-base text-slate-700">Loading user data...</p>
+      </article>
+    );
+  }
+
+  if (userRole === null || (!isAdmin && !isCustomer)) {
+    return (
+      <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
+        <p className="text-base text-red-600">
+          {loadErrorMessage ?? "Unable to identify current user role."}
+        </p>
+        <button
+          type="button"
+          onClick={retryLoad}
+          className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+        >
+          Retry
+        </button>
+      </article>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="mt-4 space-y-6">
+        {isLoading ? (
+          <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
+            <p className="text-base text-slate-700">
+              Loading active concerts...
+            </p>
+          </article>
+        ) : loadErrorMessage ? (
+          <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
+            <p className="text-base text-red-600">{loadErrorMessage}</p>
+            <button
+              type="button"
+              onClick={retryLoad}
+              className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+            >
+              Retry
+            </button>
+          </article>
+        ) : activeConcerts.length === 0 ? (
+          <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
+            <p className="text-base text-slate-700">
+              No active concerts found.
+            </p>
+          </article>
+        ) : (
+          activeConcerts.map((concert, index) => {
+            const isUpdatingReservation =
+              updatingReservationConcertId === concert.id;
+            const isReserveDisabled =
+              !concert.isReserved && concert.isOutOfSeat;
+            const isButtonDisabled =
+              updatingReservationConcertId !== null || isReserveDisabled;
+
+            return (
+              <article
+                key={concert.id}
+                className={`rounded-md border border-slate-300 bg-white p-5 ${
+                  index > 0 ? "animate-fade-up-delay" : "animate-fade-up"
+                }`}
+              >
+                <h2 className="mb-3 text-4xl font-display text-sky-500 sm:text-3xl">
+                  {concert.title}
+                </h2>
+                <hr className="mb-4 border-slate-300" />
+                <p className="mb-6 max-w-4xl text-base leading-7 text-slate-800 sm:text-lg">
+                  {concert.description ?? "-"}
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-2 text-xl text-slate-800">
+                    <CircleUserRound
+                      className="h-5 w-5"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                    {concert.availableSeats}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleToggleReservation(concert);
+                    }}
+                    disabled={isButtonDisabled}
+                    className={`inline-flex min-h-11 min-w-28 cursor-pointer items-center justify-center rounded px-4 py-2 text-lg font-semibold text-white transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-70 ${
+                      concert.isReserved
+                        ? "bg-red-500 hover:bg-red-600 focus-visible:outline-red-500"
+                        : "bg-sky-600 hover:bg-sky-700 focus-visible:outline-sky-600"
+                    } ${isReserveDisabled ? "bg-slate-500 hover:bg-slate-500" : ""}`}
+                  >
+                    {isUpdatingReservation
+                      ? concert.isReserved
+                        ? "Canceling..."
+                        : "Reserving..."
+                      : isReserveDisabled
+                        ? "Out of seats"
+                        : concert.isReserved
+                          ? "Cancel"
+                          : "Reserve"}
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        )}
+
+        {!isLoading && !loadErrorMessage && totalPages > 1 && (
+          <div className="flex items-center justify-between rounded-md border border-slate-300 bg-white px-4 py-3">
+            <p className="text-sm font-medium text-slate-700">
+              Page {currentPage} of {totalPages}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={currentPage === 1}
+                onClick={() => setCurrentPage((previous) => previous - 1)}
+                className="inline-flex min-h-10 cursor-pointer items-center rounded border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={currentPage === totalPages}
+                onClick={() => setCurrentPage((previous) => previous + 1)}
+                className="inline-flex min-h-10 cursor-pointer items-center rounded border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="grid gap-4 md:grid-cols-3">
@@ -340,10 +658,7 @@ export default function ConcertsPage() {
               <p className="text-base text-red-600">{loadErrorMessage}</p>
               <button
                 type="button"
-                onClick={() => {
-                  setIsLoading(true);
-                  void loadDashboardData(currentPage);
-                }}
+                onClick={retryLoad}
                 className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
               >
                 Retry
