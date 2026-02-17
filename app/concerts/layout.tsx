@@ -8,9 +8,11 @@ export default function ConcertsLayout({
 }>) {
   return (
     <div className="min-h-screen bg-transparent">
-      <main className="grid min-h-screen border-x border-slate-300 bg-[#ededed] md:grid-cols-[190px_1fr]">
+      <main className="grid min-h-screen border-x border-slate-300 bg-[#ededed] md:h-screen md:grid-cols-[190px_1fr] md:overflow-hidden">
         <AdminSidebar />
-        <section className="p-4 sm:p-5">{children}</section>
+        <section className="p-4 sm:p-5 md:min-h-0 md:overflow-y-auto">
+          {children}
+        </section>
       </main>
     </div>
   );

@@ -1,7 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { CircleUserRound, Save, Trash2, UserRound } from "lucide-react";
+import Swal from "sweetalert2";
+import {
+  createConcert,
+  deleteConcert,
+  getConcerts,
+  getReservationSummary,
+  type Concert,
+  type ReservationSummary,
+} from "@/app/concerts/services/concert.service";
 
 type StatCard = {
   id: string;
@@ -10,33 +19,6 @@ type StatCard = {
   tone: "blue" | "green" | "red";
 };
 
-type Concert = {
-  title: string;
-  description: string;
-  seats: string;
-};
-
-const stats: StatCard[] = [
-  { id: "total", label: "Total of seats", value: "500", tone: "blue" },
-  { id: "reserve", label: "Reserve", value: "120", tone: "green" },
-  { id: "cancel", label: "Cancel", value: "12", tone: "red" },
-];
-
-const concerts: Concert[] = [
-  {
-    title: "Concert Name 1",
-    description:
-      "Lorem ipsum dolor sit amet consectetur. Elit purus nam gravida porttitor nibh urna sit ornare a. Proin dolor morbi id ornare aenean non. Fusce dignissim turpis sed non est orci sed in. Blandit ut purus nunc sed donec commodo morbi diam scelerisque.",
-    seats: "500",
-  },
-  {
-    title: "Concert Name 2",
-    description:
-      "Lorem ipsum dolor sit amet consectetur. Elit purus nam gravida porttitor nibh urna sit ornare a.",
-    seats: "200",
-  },
-];
-
 const statToneClass: Record<StatCard["tone"], string> = {
   blue: "bg-cyan-700",
   green: "bg-teal-500",
@@ -44,11 +26,250 @@ const statToneClass: Record<StatCard["tone"], string> = {
 };
 
 type DashboardTab = "overview" | "create";
+const DEFAULT_TOTAL_SEATS = "500";
+const PAGE_SIZE = 10;
 
 export default function ConcertsPage() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
+  const [summary, setSummary] = useState<ReservationSummary | null>(null);
+  const [concerts, setConcerts] = useState<Concert[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadErrorMessage, setLoadErrorMessage] = useState<string | null>(null);
+  const [deletingConcertId, setDeletingConcertId] = useState<number | null>(
+    null,
+  );
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [totalSeats, setTotalSeats] = useState(DEFAULT_TOTAL_SEATS);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formErrorMessage, setFormErrorMessage] = useState<string | null>(null);
 
   const isOverviewTab = activeTab === "overview";
+  const stats = useMemo<StatCard[]>(
+    () => [
+      {
+        id: "total",
+        label: "Total of seats",
+        value: summary ? String(summary.totalSeats) : "-",
+        tone: "blue",
+      },
+      {
+        id: "reserve",
+        label: "Reserve",
+        value: summary ? String(summary.reserve) : "-",
+        tone: "green",
+      },
+      {
+        id: "cancel",
+        label: "Cancel",
+        value: summary ? String(summary.cancel) : "-",
+        tone: "red",
+      },
+    ],
+    [summary],
+  );
+
+  const loadDashboardData = useCallback(async (page: number) => {
+    setLoadErrorMessage(null);
+
+    try {
+      const [summaryResponse, concertsResponse] = await Promise.all([
+        getReservationSummary(),
+        getConcerts(page, PAGE_SIZE),
+      ]);
+      const nextTotalPages = Math.max(
+        1,
+        concertsResponse.pagination.totalPages,
+      );
+
+      setSummary(summaryResponse);
+      setTotalPages(nextTotalPages);
+
+      if (page > nextTotalPages) {
+        setCurrentPage(nextTotalPages);
+        return;
+      }
+
+      setConcerts(concertsResponse.data.filter((concert) => !concert.isDelete));
+    } catch (error) {
+      setLoadErrorMessage(
+        error instanceof Error ? error.message : "Unable to load dashboard.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    setIsLoading(true);
+    void loadDashboardData(currentPage);
+  }, [currentPage, loadDashboardData]);
+
+  const handleDeleteConcert = async (
+    concertId: number,
+    concertTitle: string,
+  ) => {
+    if (deletingConcertId !== null) {
+      return;
+    }
+
+    const confirmation = await Swal.fire({
+      icon: "error",
+      iconHtml: "✕",
+      titleText: "Are you sure to delete?",
+      text: `"${concertTitle}"`,
+      showCancelButton: true,
+      confirmButtonText: "Yes, Delete",
+      cancelButtonText: "Cancel",
+      buttonsStyling: false,
+      reverseButtons: true,
+      focusCancel: true,
+      customClass: {
+        popup: "concert-delete-popup",
+        title: "concert-delete-title",
+        htmlContainer: "concert-delete-subtitle",
+        icon: "concert-delete-icon",
+        actions: "concert-delete-actions",
+        confirmButton: "concert-delete-confirm",
+        cancelButton: "concert-delete-cancel",
+      },
+    });
+
+    if (!confirmation.isConfirmed) {
+      return;
+    }
+
+    setDeletingConcertId(concertId);
+
+    try {
+      await deleteConcert(concertId);
+      setIsLoading(true);
+      await loadDashboardData(currentPage);
+      await Swal.fire({
+        toast: true,
+        position: "top-right",
+        icon: "success",
+        title: "Delete successfully",
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: false,
+        showCloseButton: true,
+        customClass: {
+          popup: "concert-toast-success",
+          title: "concert-toast-title",
+          closeButton: "concert-toast-close",
+          icon: "concert-toast-icon",
+        },
+      });
+    } catch (error) {
+      await Swal.fire({
+        toast: true,
+        position: "top-right",
+        icon: "error",
+        title:
+          error instanceof Error ? error.message : "Unable to delete concert.",
+        showConfirmButton: false,
+        timer: 2600,
+        timerProgressBar: false,
+        showCloseButton: true,
+        customClass: {
+          popup: "concert-toast-error",
+          title: "concert-toast-title",
+          closeButton: "concert-toast-close",
+          icon: "concert-toast-icon",
+        },
+      });
+    } finally {
+      setDeletingConcertId(null);
+    }
+  };
+
+  const handleCreateConcert = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
+
+    const trimmedTitle = title.trim();
+    const trimmedDescription = description.trim();
+    const trimmedTotalSeats = totalSeats.trim();
+    const parsedTotalSeats = Number(trimmedTotalSeats);
+
+    if (!trimmedTitle) {
+      setFormErrorMessage("Please input concert name.");
+      return;
+    }
+
+    if (
+      !trimmedTotalSeats ||
+      !Number.isInteger(parsedTotalSeats) ||
+      parsedTotalSeats < 0
+    ) {
+      setFormErrorMessage("Please input valid total seats.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setFormErrorMessage(null);
+
+    try {
+      await createConcert({
+        title: trimmedTitle,
+        description: trimmedDescription || undefined,
+        totalSeats: parsedTotalSeats,
+      });
+
+      setTitle("");
+      setDescription("");
+      setTotalSeats(DEFAULT_TOTAL_SEATS);
+      setActiveTab("overview");
+      if (currentPage === 1) {
+        setIsLoading(true);
+        await loadDashboardData(1);
+      } else {
+        setCurrentPage(1);
+      }
+
+      await Swal.fire({
+        toast: true,
+        position: "top-right",
+        icon: "success",
+        title: "Concert created successfully",
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: false,
+        showCloseButton: true,
+        customClass: {
+          popup: "concert-toast-success",
+          title: "concert-toast-title",
+          closeButton: "concert-toast-close",
+          icon: "concert-toast-icon",
+        },
+      });
+    } catch (error) {
+      await Swal.fire({
+        toast: true,
+        position: "top-right",
+        icon: "error",
+        title:
+          error instanceof Error ? error.message : "Unable to create concert.",
+        showConfirmButton: false,
+        timer: 2600,
+        timerProgressBar: false,
+        showCloseButton: true,
+        customClass: {
+          popup: "concert-toast-error",
+          title: "concert-toast-title",
+          closeButton: "concert-toast-close",
+          icon: "concert-toast-icon",
+        },
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <>
@@ -78,7 +299,10 @@ export default function ConcertsPage() {
       <div className="mt-5 flex items-center gap-8 border-b border-slate-300">
         <button
           type="button"
-          onClick={() => setActiveTab("overview")}
+          onClick={() => {
+            setActiveTab("overview");
+            setFormErrorMessage(null);
+          }}
           aria-pressed={isOverviewTab}
           className={`cursor-pointer pb-2 text-lg transition-colors duration-200 ${
             isOverviewTab
@@ -90,7 +314,10 @@ export default function ConcertsPage() {
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab("create")}
+          onClick={() => {
+            setActiveTab("create");
+            setFormErrorMessage(null);
+          }}
           aria-pressed={!isOverviewTab}
           className={`cursor-pointer pb-2 text-lg transition-colors duration-200 ${
             !isOverviewTab
@@ -104,43 +331,99 @@ export default function ConcertsPage() {
 
       {isOverviewTab ? (
         <div className="mt-4 space-y-6">
-          {concerts.map((concert, index) => (
-            <article
-              key={concert.title}
-              className={`rounded-md border border-slate-300 bg-white p-5 ${
-                index > 0 ? "animate-fade-up-delay" : "animate-fade-up"
-              }`}
-            >
-              <h2 className="mb-3 text-4xl font-display text-sky-500 sm:text-3xl">
-                {concert.title}
-              </h2>
-              <hr className="mb-4 border-slate-300" />
-              <p className="mb-6 max-w-4xl text-base leading-7 text-slate-800 sm:text-lg">
-                {concert.description}
-              </p>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex items-center gap-2 text-xl text-slate-800">
-                  <CircleUserRound
-                    className="h-5 w-5"
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                  />
-                  {concert.seats}
+          {isLoading ? (
+            <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
+              <p className="text-base text-slate-700">Loading concerts...</p>
+            </article>
+          ) : loadErrorMessage ? (
+            <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
+              <p className="text-base text-red-600">{loadErrorMessage}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLoading(true);
+                  void loadDashboardData(currentPage);
+                }}
+                className="mt-3 inline-flex min-h-11 cursor-pointer items-center rounded bg-sky-600 px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+              >
+                Retry
+              </button>
+            </article>
+          ) : concerts.length === 0 ? (
+            <article className="animate-fade-up rounded-md border border-slate-300 bg-white p-5">
+              <p className="text-base text-slate-700">No concerts found.</p>
+            </article>
+          ) : (
+            concerts.map((concert, index) => (
+              <article
+                key={concert.id}
+                className={`rounded-md border border-slate-300 bg-white p-5 ${
+                  index > 0 ? "animate-fade-up-delay" : "animate-fade-up"
+                }`}
+              >
+                <h2 className="mb-3 text-4xl font-display text-sky-500 sm:text-3xl">
+                  {concert.title}
+                </h2>
+                <hr className="mb-4 border-slate-300" />
+                <p className="mb-6 max-w-4xl text-base leading-7 text-slate-800 sm:text-lg">
+                  {concert.description ?? "-"}
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-2 text-xl text-slate-800">
+                    <CircleUserRound
+                      className="h-5 w-5"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                    {concert.totalSeats}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleDeleteConcert(concert.id, concert.title);
+                    }}
+                    disabled={deletingConcertId !== null}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded bg-red-500 px-4 py-2 text-lg font-semibold text-white transition-colors duration-200 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 disabled:cursor-not-allowed disabled:opacity-70"
+                  >
+                    <Trash2
+                      className="h-4 w-4"
+                      strokeWidth={1.8}
+                      aria-hidden="true"
+                    />
+                    {deletingConcertId === concert.id
+                      ? "Deleting..."
+                      : "Delete"}
+                  </button>
                 </div>
+              </article>
+            ))
+          )}
+
+          {!isLoading && !loadErrorMessage && totalPages > 1 && (
+            <div className="flex items-center justify-between rounded-md border border-slate-300 bg-white px-4 py-3">
+              <p className="text-sm font-medium text-slate-700">
+                Page {currentPage} of {totalPages}
+              </p>
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded bg-red-500 px-4 py-2 text-lg font-semibold text-white transition-colors duration-200 hover:bg-red-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((previous) => previous - 1)}
+                  className="inline-flex min-h-10 cursor-pointer items-center rounded border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Trash2
-                    className="h-4 w-4"
-                    strokeWidth={1.8}
-                    aria-hidden="true"
-                  />
-                  Delete
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={currentPage === totalPages}
+                  onClick={() => setCurrentPage((previous) => previous + 1)}
+                  className="inline-flex min-h-10 cursor-pointer items-center rounded border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Next
                 </button>
               </div>
-            </article>
-          ))}
+            </div>
+          )}
         </div>
       ) : (
         <article className="mt-6 animate-fade-up rounded-md border border-slate-300 bg-[#efefef] p-5 sm:p-6">
@@ -149,7 +432,7 @@ export default function ConcertsPage() {
           </h2>
           <hr className="my-4 border-slate-300" />
 
-          <form className="space-y-4">
+          <form className="space-y-4" onSubmit={handleCreateConcert}>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="block">
                 <span className="mb-2 block text-lg text-slate-900">
@@ -158,6 +441,10 @@ export default function ConcertsPage() {
                 <input
                   type="text"
                   placeholder="Please input concert name"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  disabled={isSubmitting}
+                  required
                   className="h-11 w-full rounded border border-slate-400 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
                 />
               </label>
@@ -170,7 +457,10 @@ export default function ConcertsPage() {
                   <input
                     type="number"
                     min={0}
-                    defaultValue="500"
+                    value={totalSeats}
+                    onChange={(event) => setTotalSeats(event.target.value)}
+                    disabled={isSubmitting}
+                    required
                     className="h-11 w-full rounded border border-slate-400 bg-white px-3 pr-10 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
                   />
                   <UserRound
@@ -189,13 +479,23 @@ export default function ConcertsPage() {
               <textarea
                 rows={4}
                 placeholder="Please input description"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                disabled={isSubmitting}
                 className="w-full rounded border border-slate-400 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
               />
             </label>
 
+            {formErrorMessage && (
+              <p className="text-sm font-medium text-red-600" role="alert">
+                {formErrorMessage}
+              </p>
+            )}
+
             <div className="flex justify-end pt-2">
               <button
-                type="button"
+                type="submit"
+                disabled={isSubmitting}
                 className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded bg-sky-600 px-5 py-2 text-lg font-semibold text-white transition-colors duration-200 hover:bg-sky-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
               >
                 <Save
@@ -203,7 +503,7 @@ export default function ConcertsPage() {
                   strokeWidth={1.8}
                   aria-hidden="true"
                 />
-                Save
+                {isSubmitting ? "Saving..." : "Save"}
               </button>
             </div>
           </form>
