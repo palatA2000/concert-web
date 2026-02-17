@@ -5,6 +5,7 @@ import {
   getReservationHistory,
   type ReservationHistoryRecord,
 } from "@/app/concerts/services/concert.service";
+import { PaginationControls } from "@/app/concerts/components/pagination-controls";
 
 const PAGE_SIZE = 10;
 
@@ -35,7 +36,7 @@ function formatStatus(value: string): string {
     return "Reserve";
   }
 
-  if (normalizedStatus === "cancel") {
+  if (normalizedStatus === "cancelled") {
     return "Cancel";
   }
 
@@ -148,29 +149,11 @@ export default function ConcertsHistoryPage() {
       )}
 
       {!isLoading && !loadErrorMessage && totalPages > 1 && (
-        <div className="flex items-center justify-between rounded-md border border-slate-300 bg-white px-4 py-3">
-          <p className="text-sm font-medium text-slate-700">
-            Page {currentPage} of {totalPages}
-          </p>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage((previous) => previous - 1)}
-              className="inline-flex min-h-10 cursor-pointer items-center rounded border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((previous) => previous + 1)}
-              className="inline-flex min-h-10 cursor-pointer items-center rounded border border-slate-300 px-3 py-1 text-sm font-semibold text-slate-700 transition-colors duration-200 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
-        </div>
+        <PaginationControls
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+        />
       )}
     </div>
   );
