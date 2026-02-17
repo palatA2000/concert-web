@@ -3,10 +3,10 @@ import {
   CircleUserRound,
   History as HistoryIcon,
   House,
-  LogOut,
   RefreshCcw,
   Trash2,
 } from "lucide-react";
+import { LogoutButton } from "@/app/auth/components/logout-button";
 
 type StatCard = {
   id: string;
@@ -92,13 +92,7 @@ export default function ConcertsPage() {
             </nav>
           </div>
 
-          <Link
-            href="/"
-            className="mt-8 flex min-h-11 cursor-pointer items-center gap-2 px-2 text-base text-slate-800 transition-colors duration-200 hover:text-cyan-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 md:mt-auto"
-          >
-            <LogOut className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-            Logout
-          </Link>
+          <LogoutButton className="mt-8 flex min-h-11 cursor-pointer items-center gap-2 px-2 text-base text-slate-800 transition-colors duration-200 hover:text-cyan-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 md:mt-auto" />
         </aside>
 
         <section className="p-4 sm:p-5">

@@ -1,4 +1,6 @@
 import axios from "axios";
+import { AUTH_ACCESS_TOKEN_STORAGE_KEY } from "@/app/auth/constants";
+import { clearAccessTokenCookie } from "@/app/auth/utils/access-token-cookie";
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") ?? "";
@@ -12,7 +14,9 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   if (typeof window !== "undefined") {
-    const accessToken = window.localStorage.getItem("auth.accessToken");
+    const accessToken = window.localStorage.getItem(
+      AUTH_ACCESS_TOKEN_STORAGE_KEY,
+    );
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
@@ -25,8 +29,8 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && typeof window !== "undefined") {
-      window.localStorage.removeItem("auth.accessToken");
-      window.localStorage.removeItem("auth.user");
+      window.localStorage.removeItem(AUTH_ACCESS_TOKEN_STORAGE_KEY);
+      clearAccessTokenCookie();
     }
 
     return Promise.reject(error);

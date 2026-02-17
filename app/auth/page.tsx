@@ -3,8 +3,13 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LockKeyhole, Mail, UserRound } from "lucide-react";
-import { FormEvent, useState } from "react";
-import { login, register } from "@/app/auth/services/auth.service";
+import { FormEvent, useEffect, useState } from "react";
+import { getMe, login, register } from "@/app/auth/services/auth.service";
+import { AUTH_ACCESS_TOKEN_STORAGE_KEY } from "@/app/auth/constants";
+import {
+  clearAccessTokenCookie,
+  setAccessTokenCookie,
+} from "@/app/auth/utils/access-token-cookie";
 
 type AuthMode = "login" | "register";
 
@@ -24,6 +29,40 @@ export default function AuthPage() {
     setMode(nextMode);
     setErrorMessage(null);
   };
+
+  useEffect(() => {
+    let isCancelled = false;
+    const accessToken = localStorage.getItem(AUTH_ACCESS_TOKEN_STORAGE_KEY);
+    if (!accessToken) {
+      return;
+    }
+
+    const validateAuth = async () => {
+      setAccessTokenCookie(accessToken);
+
+      try {
+        const user = await getMe();
+        if (isCancelled) {
+          return;
+        }
+
+        router.replace(user.role === "admin" ? "/concerts" : "/");
+      } catch {
+        if (isCancelled) {
+          return;
+        }
+
+        localStorage.removeItem(AUTH_ACCESS_TOKEN_STORAGE_KEY);
+        clearAccessTokenCookie();
+      }
+    };
+
+    void validateAuth();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [router]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -64,8 +103,8 @@ export default function AuthPage() {
               password,
             });
 
-      localStorage.setItem("auth.accessToken", data.accessToken);
-      localStorage.setItem("auth.user", JSON.stringify(data.user));
+      localStorage.setItem(AUTH_ACCESS_TOKEN_STORAGE_KEY, data.accessToken);
+      setAccessTokenCookie(data.accessToken);
 
       router.push(data.user.role === "admin" ? "/concerts" : "/");
     } catch (error) {

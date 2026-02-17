@@ -24,6 +24,20 @@ type RegisterPayload = {
   password: string;
 };
 
+function isAuthUser(value: unknown): value is AuthUser {
+  if (!value || typeof value !== "object") {
+    return false;
+  }
+
+  const user = value as Partial<AuthUser>;
+
+  return (
+    typeof user.email === "string" &&
+    typeof user.role === "string" &&
+    typeof user.id === "number"
+  );
+}
+
 function isAuthResponse(value: unknown): value is AuthResponse {
   if (!value || typeof value !== "object") {
     return false;
@@ -35,11 +49,7 @@ function isAuthResponse(value: unknown): value is AuthResponse {
     return false;
   }
 
-  return (
-    typeof data.user.email === "string" &&
-    typeof data.user.role === "string" &&
-    typeof data.user.id === "number"
-  );
+  return isAuthUser(data.user);
 }
 
 function parseAuthResponse(data: unknown): AuthResponse {
@@ -65,6 +75,20 @@ export async function register(
   try {
     const response = await apiClient.post<unknown>("/auth/register", payload);
     return parseAuthResponse(response.data);
+  } catch (error) {
+    throw new Error(getApiErrorMessage(error, "Authentication failed."));
+  }
+}
+
+export async function getMe(): Promise<AuthUser> {
+  try {
+    const response = await apiClient.get<unknown>("/auth/me");
+
+    if (!isAuthUser(response.data)) {
+      throw new Error("Invalid authentication response.");
+    }
+
+    return response.data;
   } catch (error) {
     throw new Error(getApiErrorMessage(error, "Authentication failed."));
   }
