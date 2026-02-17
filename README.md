@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Concert Web
 
-## Getting Started
+Frontend web application for concert reservation management, built with Next.js App Router and TypeScript.
 
-First, run the development server:
+## 1. Local Setup
+
+### Prerequisites
+- Node.js (LTS, recommended v20+)
+- `pnpm`
+
+### Environment configuration
+Create `.env.local` in the project root:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Notes:
+- This value is used by the shared Axios client.
+- Trailing slashes are handled automatically.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Install and run
+```bash
+pnpm install
+pnpm dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Open `http://localhost:3000`.
 
-## Learn More
+### Production commands
+```bash
+pnpm build
+pnpm start
+```
 
-To learn more about Next.js, take a look at the following resources:
+### Lint
+```bash
+pnpm lint
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 2. Architecture Overview
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The app follows a route-first, feature-folder architecture under `app/`:
 
-## Deploy on Vercel
+- `app/layout.tsx`, `app/page.tsx`
+  - Root layout and landing page.
+- `app/auth/*`
+  - Authentication UI, auth service (`login`, `register`, `getMe`), and token helpers.
+- `app/concerts/*`
+  - Main reservation area, admin/user role-based rendering, history page, and concert services.
+- `app/lib/axios.ts`
+  - Shared HTTP client with:
+    - `Authorization` header injection from `localStorage`
+    - global `401` handling that clears auth state
+- `proxy.ts`
+  - Server-side route guard for `/auth` and `/concerts/:path*` using `/auth/me`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Data and auth flow
+1. User logs in/registers on `/auth`.
+2. Access token is stored in `localStorage` and mirrored to a cookie.
+3. `proxy.ts` checks cookie token via `/auth/me` to protect routes.
+4. Feature services in `app/auth/services` and `app/concerts/services` call backend APIs.
+5. UI components render role-specific behavior:
+   - Admin: dashboard stats, create concert, delete concert, history view.
+   - User/Customer: active concerts with reserve/cancel actions.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 3. Libraries
+
+### Runtime dependencies
+- `next`, `react`, `react-dom`: framework/runtime for the App Router application.
+- `axios`: API communication layer (shared client, interceptors, error shaping).
+- `sweetalert2`: confirmation dialogs and toast notifications.
+- `lucide-react`: icon set for UI elements.
+
+### Development dependencies
+- `typescript`: static typing and strict TS configuration.
+- `tailwindcss`, `@tailwindcss/postcss`: utility-first styling and PostCSS integration.
+- `eslint`, `eslint-config-next`: linting and Next.js best-practice rules.
+- `@types/node`, `@types/react`, `@types/react-dom`: TypeScript type definitions.
