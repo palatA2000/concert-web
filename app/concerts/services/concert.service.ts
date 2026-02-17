@@ -6,6 +6,14 @@ export type ReservationSummary = {
   cancel: number;
 };
 
+export type ReservationHistoryRecord = {
+  reservedAt: string;
+  updateAt: string;
+  name: string | null;
+  concertTitle: string;
+  status: string;
+};
+
 export type Concert = {
   createdAt: string;
   updatedAt: string;
@@ -26,6 +34,11 @@ export type ConcertPagination = {
 
 export type ConcertListResponse = {
   data: Concert[];
+  pagination: ConcertPagination;
+};
+
+export type ReservationHistoryResponse = {
+  data: ReservationHistoryRecord[];
   pagination: ConcertPagination;
 };
 
@@ -97,12 +110,70 @@ function isConcertListResponse(value: unknown): value is ConcertListResponse {
   );
 }
 
+function parseReservationHistoryRecord(
+  value: unknown,
+): ReservationHistoryRecord {
+  if (!value || typeof value !== "object") {
+    throw new Error("Invalid reservation history response.");
+  }
+
+  const data = value as Partial<ReservationHistoryRecord> & {
+    updatedAt?: unknown;
+  };
+  const updateAt =
+    typeof data.updateAt === "string"
+      ? data.updateAt
+      : typeof data.updatedAt === "string"
+        ? data.updatedAt
+        : null;
+
+  if (
+    typeof data.reservedAt !== "string" ||
+    updateAt === null ||
+    (data.name !== null && typeof data.name !== "string") ||
+    typeof data.concertTitle !== "string" ||
+    typeof data.status !== "string"
+  ) {
+    throw new Error("Invalid reservation history response.");
+  }
+
+  return {
+    reservedAt: data.reservedAt,
+    updateAt,
+    name: data.name,
+    concertTitle: data.concertTitle,
+    status: data.status,
+  };
+}
+
 function parseReservationSummary(data: unknown): ReservationSummary {
   if (!isReservationSummary(data)) {
     throw new Error("Invalid reservation summary response.");
   }
 
   return data;
+}
+
+function parseReservationHistoryResponse(
+  data: unknown,
+): ReservationHistoryResponse {
+  if (!data || typeof data !== "object") {
+    throw new Error("Invalid reservation history response.");
+  }
+
+  const payload = data as Partial<ReservationHistoryResponse>;
+
+  if (
+    !Array.isArray(payload.data) ||
+    !isConcertPagination(payload.pagination)
+  ) {
+    throw new Error("Invalid reservation history response.");
+  }
+
+  return {
+    data: payload.data.map((record) => parseReservationHistoryRecord(record)),
+    pagination: payload.pagination,
+  };
 }
 
 function parseConcert(data: unknown): Concert {
@@ -128,6 +199,22 @@ export async function getReservationSummary(): Promise<ReservationSummary> {
   } catch (error) {
     throw new Error(
       getApiErrorMessage(error, "Unable to load reservation summary."),
+    );
+  }
+}
+
+export async function getReservationHistory(
+  page = 1,
+  limit = 10,
+): Promise<ReservationHistoryResponse> {
+  try {
+    const response = await apiClient.get<unknown>("/reservations/history", {
+      params: { page, limit },
+    });
+    return parseReservationHistoryResponse(response.data);
+  } catch (error) {
+    throw new Error(
+      getApiErrorMessage(error, "Unable to load reservation history."),
     );
   }
 }
